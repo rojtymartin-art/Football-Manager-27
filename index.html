@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>World Football Manager 26/27 • v8 Realism Pro</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- VÝBER KLUBU & CREATE-A-CLUB -->
+  <div id="select-screen" class="screen">
+    <div class="hero-header">
+      <h1>⚽ World Football Manager 26/27</h1>
+      <p>13 líg • 224 klubov • 4 500+ hráčov • Verzia 8.0 Realism Pro</p>
+    </div>
+    <div class="card">
+      <label class="label">Tvoje meno manažéra / Manager Name:</label>
+      <input type="text" id="manager-name-input" class="input" value="Martin" style="margin-bottom:10px;">
+      <button id="btn-open-create-club" class="btn-primary" style="width:100%;margin-bottom:12px;">✨ Vytvoriť vlastný klub (Create-a-Club)</button>
+      <label class="label">Alebo vyber reálny klub (13 líg):</label>
+      <select id="select-league-dropdown" class="input"></select>
+    </div>
+    <div id="club-list" class="club-grid"></div>
+  </div>
+
+  <!-- MODÁL: CREATE-A-CLUB -->
+  <div id="create-club-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3>✨ Vytvor si vlastný klub</h3>
+      <label class="label" style="margin-top:8px;">Názov klubu:</label>
+      <input type="text" id="cc-name" class="input" value="FC Tatry United">
+      <div class="filter-row">
+        <div style="flex:1;"><label class="label">Farba:</label><input type="color" id="cc-color" class="input" value="#22c55e" style="height:38px;padding:2px;"></div>
+        <div style="flex:2;"><label class="label">Štartovacia liga:</label><select id="cc-league" class="input"></select></div>
+      </div>
+      <label class="label" style="margin-top:8px;">Tvoj vlastný hráč (17r, POT 95):</label>
+      <div class="filter-row">
+        <input type="text" id="cc-player-name" class="input" value="Martin Rojtáš">
+        <select id="cc-player-pos" class="input" style="max-width:85px;"><option value="ÚTO">ÚTO</option><option value="ZÁL">ZÁL</option><option value="OBR">OBR</option><option value="BR">BR</option></select>
+      </div>
+      <div class="action-row" style="margin-top:12px;">
+        <button id="btn-confirm-create-club" class="btn-primary">🚀 Založiť klub</button>
+        <button onclick="closeModal('create-club-modal')" class="btn-secondary">Zrušiť</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HLAVNÁ HRA -->
+  <div id="game-screen" class="screen hidden">
+    <header class="top-bar">
+      <div>
+        <div id="top-club-name" class="club-title">Klub</div>
+        <div id="top-season-info" class="sub-info">Sezóna 2026/27 | Kolo 1</div>
+        <div id="top-form-dots" class="form-row"></div>
+      </div>
+      <div class="top-right">
+        <button id="btn-lang-toggle" class="icon-pill">🇸🇰</button>
+        <button id="btn-sound-toggle" class="icon-pill">🔊</button>
+        <div class="conf-badge" id="top-conf">👍 75%</div>
+        <div class="money-badge" id="top-money">0 €</div>
+      </div>
+    </header>
+
+    <main id="content-area">
+      <!-- 1. ZÁPAS + 2D CANVAS + SHOUTS + MAN-MARKING -->
+      <section id="tab-match" class="tab-content active">
+        <div class="card next-match-card">
+          <div class="row-between" style="margin-bottom:4px;">
+            <span class="badge-small" id="match-league-name">Liga</span>
+            <span class="weather-pill" id="match-weather">☀️ Slnečno</span>
+          </div>
+          <div id="derby-banner" class="derby-banner hidden">🔥 VEĽKÉ DERBY • VYPREDANÝ ŠTADIÓN!</div>
+          <div class="scoreboard">
+            <div class="team-box" id="match-home-name">Domáci</div>
+            <div class="score-box" id="match-score">0 : 0</div>
+            <div class="team-box" id="match-away-name">Hostia</div>
+          </div>
+          <div class="minute-bar"><span id="match-minute">Pripravený na výkop</span></div>
+          <div id="scout-report-bar" class="scout-bar"></div>
+
+          <canvas id="pitch-canvas" width="600" height="340"></canvas>
+
+          <div class="stats-bar">
+            <div class="stat-pill"><span data-i18n="poss">Držanie</span><strong id="stat-poss">50% - 50%</strong></div>
+            <div class="stat-pill"><span data-i18n="shots">Strely</span><strong id="stat-shots">0 - 0</strong></div>
+            <div class="stat-pill">xG<strong id="stat-xg">0.0 - 0.0</strong></div>
+          </div>
+
+          <!-- TAKTICKÝ KRIK OD ČIARY (LEN POČAS ZÁPASU) -->
+          <div id="shouts-bar" class="tactic-row hidden">
+            <button class="shout-btn" onclick="triggerShout('push')">🔥 Zatlačiť!</button>
+            <button class="shout-btn" onclick="triggerShout('focus')">🛡️ Sústrediť sa!</button>
+            <button class="shout-btn" onclick="triggerShout('waste')">⏱️ Zdržovať!</button>
+          </div>
+
+          <div class="filter-row" style="margin-top:4px;">
+            <select id="match-bonus-select" class="input" style="font-size:0.76rem;flex:1.4;">
+              <option value="none">🎯 Výzva: Žiadna</option>
+              <option value="cleansheet">🧤 Čisté konto (+350k)</option>
+              <option value="goals3">🔥 3+ góly (+500k)</option>
+            </select>
+            <button id="btn-man-mark" class="btn-secondary" style="font-size:0.74rem;">🔒 Osobná obrana: VYP</button>
+          </div>
+
+          <div class="tactic-row">
+            <button class="tactic-btn" data-tactic="park">🚌 Betón</button>
+            <button class="tactic-btn" data-tactic="defensive">🛡️ Obrana</button>
+            <button class="tactic-btn active" data-tactic="balanced">⚖️ Balans</button>
+            <button class="tactic-btn" data-tactic="attacking">⚔️ Útok</button>
+            <button class="tactic-btn" data-tactic="allout">🔥 Vabank</button>
+          </div>
+
+          <div class="tactic-row">
+            <button class="style-btn active" data-style="balanced">🎯 Štandard</button>
+            <button class="style-btn" data-style="tikitaka">🔄 Tiki-Taka</button>
+            <button class="style-btn" data-style="counter">⚡ Protiútoky</button>
+            <button class="style-btn" data-style="pressing">🔥 Pressing</button>
+          </div>
+
+          <div class="action-row">
+            <button id="btn-play-match" class="btn-primary">▶ Odohrať zápas</button>
+            <button id="btn-instant-sim" class="btn-secondary">⚡ Rýchlo</button>
+            <button id="btn-pause-match" class="btn-secondary hidden">⏸ Pauza</button>
+            <button id="btn-sub-match" class="btn-secondary hidden">🔄 Striedať</button>
+            <button id="btn-speed" class="btn-secondary" style="max-width:50px;">1x</button>
+          </div>
+
+          <div class="action-row">
+            <button id="btn-friendly-match" class="btn-secondary">🤝 Priateľský</button>
+            <button id="btn-freekick-practice" class="btn-secondary">⚽ Priamy kop</button>
+            <button id="btn-pen-practice" class="btn-secondary">🎯 Penalty</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 data-i18n="match_log">Priebeh a udalosti zápasu</h3>
+          <div id="match-log" class="match-log">Pripravený na ďalšie kolo sezóny 2026/27.</div>
+        </div>
+      </section>
+
+      <!-- 2. ZOSTAVA + CHÉMIA + 2D IHRISKO -->
+      <section id="tab-squad" class="tab-content hidden">
+        <div class="card">
+          <div class="row-between">
+            <div style="flex:1;">
+              <label class="label">Formácia tímu:</label>
+              <select id="formation-select" class="input">
+                <option value="4-3-3">4-3-3</option><option value="4-4-2">4-4-2</option>
+                <option value="4-2-3-1">4-2-3-1</option><option value="3-5-2">3-5-2</option>
+                <option value="5-3-2">5-3-2</option><option value="4-1-4-1">4-1-4-1</option>
+              </select>
+            </div>
+            <div class="squad-ovr-box"><div class="sub-info">Sila XI</div><div id="squad-ovr-val" class="big-ovr">75</div></div>
+            <div class="squad-ovr-box"><div class="sub-info">Chémia</div><div id="squad-chem-val" class="big-ovr" style="color:var(--accent);">90%</div></div>
+          </div>
+
+          <div class="filter-row">
+            <select id="captain-select" class="input"></select>
+            <select id="pentaker-select" class="input"></select>
+          </div>
+
+          <div class="action-row">
+            <button id="btn-auto-xi" class="btn-secondary">✨ Najlepšia XI</button>
+            <button id="btn-rest-day" class="btn-secondary">🧘 Deň voľna</button>
+            <select id="team-training-select" class="input" style="flex:1.4;">
+              <option value="balanced">🏋️ Vyvážený</option><option value="attack">⚽ Útok</option>
+              <option value="defense">🛡️ Obrana</option><option value="recovery">🧘 Regenerácia</option>
+            </select>
+          </div>
+          <div id="mentoring-banner" class="info-banner" style="margin-top:6px;"></div>
+        </div>
+
+        <div class="card" style="padding:10px;">
+          <div id="visual-pitch" class="visual-pitch"></div>
+          <div class="info-banner" style="margin-top:6px;">Klikni na 2 hráčov pre výmenu • ℹ️ pre profil, preškolenie pozície a históriu</div>
+        </div>
+
+        <div class="card">
+          <h3>Kompletný káder (1–11 Základ • 12+ Lavička)</h3>
+          <div id="squad-list"></div>
+        </div>
+      </section>
+
+      <!-- 3. SÚŤAŽE (LIGA, STRELCI, ASIST, POHÁR, LM, EL, MS, SIEŇ) -->
+      <section id="tab-table" class="tab-content hidden">
+        <div class="card">
+          <div class="subtab-row">
+            <button class="subtab-btn active" data-sub="league">📊 Liga</button>
+            <button class="subtab-btn" data-sub="scorers">👟 Góly</button>
+            <button class="subtab-btn" data-sub="assists">🅰️ Asist.</button>
+            <button class="subtab-btn" data-sub="cup">🏆 Pohár</button>
+            <button class="subtab-btn" data-sub="ucl">⭐ LM</button>
+            <button class="subtab-btn" data-sub="uel">🟠 EL</button>
+            <button class="subtab-btn" data-sub="wc">🌍 MS</button>
+            <button class="subtab-btn" data-sub="hof">🥇 Sieň</button>
+          </div>
+          <select id="table-league-select" class="input" style="margin-top:8px;"></select>
+        </div>
+
+        <div id="sub-league" class="card table-wrap">
+          <table class="league-table">
+            <thead><tr><th>#</th><th>Klub</th><th>Z</th><th>V</th><th>R</th><th>P</th><th>Skóre</th><th>B</th></tr></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+        <div id="sub-scorers" class="card hidden"><h3>Top 20 strelcov ligy</h3><div id="scorers-list"></div></div>
+        <div id="sub-assists" class="card hidden"><h3>Top 20 nahrávačov ligy</h3><div id="assists-list"></div></div>
+        <div id="sub-cup" class="card hidden">
+          <div class="row-between" style="margin-bottom:10px;"><h3 id="cup-title">🏆 Domáci pohár</h3><button id="btn-sim-cup" class="btn-buy">Odohrať kolo</button></div>
+          <div id="cup-bracket"></div>
+          <hr style="border-color:var(--border);margin:12px 0;">
+          <div class="row-between"><div><strong>⚡ Superpohár (2.5 M €)</strong><div class="sub-info">Súboj proti top tímu ligy</div></div><button id="btn-play-supercup" class="btn-buy">Hrať Superpohár</button></div>
+        </div>
+        <div id="sub-ucl" class="card hidden">
+          <div class="row-between" style="margin-bottom:10px;"><h3>⭐ Liga majstrov (TOP 16)</h3><button id="btn-sim-ucl" class="btn-buy">Odohrať kolo LM</button></div>
+          <div id="ucl-bracket"></div>
+        </div>
+        <div id="sub-uel" class="card hidden">
+          <div class="row-between" style="margin-bottom:10px;"><h3>🟠 Európska liga (EL • 16)</h3><button id="btn-sim-uel" class="btn-buy">Odohrať kolo EL</button></div>
+          <div id="uel-bracket"></div>
+        </div>
+        <div id="sub-wc" class="card hidden">
+          <div class="row-between" style="margin-bottom:10px;"><h3>🌍 Svetový pohár reprezentácií</h3><button id="btn-sim-wc" class="btn-buy">Odohrať kolo MS</button></div>
+          <div id="wc-bracket"></div>
+        </div>
+        <div id="sub-hof" class="card hidden"><h3>🥇 Sieň slávy & Zlatá lopta</h3><div id="hof-list"></div></div>
+      </section>
+
+      <!-- 4. PRESTUPY + TRH LEGIEND + BOSMAN -->
+      <section id="tab-transfers" class="tab-content hidden">
+        <div class="card">
+          <div id="transfer-window-banner" class="info-banner" style="margin-bottom:6px;"></div>
+          <div class="filter-row">
+            <select id="transfer-league-filter" class="input"></select>
+            <select id="transfer-pos-filter" class="input" style="max-width:90px;">
+              <option value="ALL">Poz.</option><option value="BR">BR</option><option value="OBR">OBR</option><option value="ZÁL">ZÁL</option><option value="ÚTO">ÚTO</option>
+            </select>
+          </div>
+          <div class="filter-row">
+            <input type="text" id="transfer-search" class="input" placeholder="Hľadať (Pelé, Hamšík, Yamal, Messi)...">
+            <select id="transfer-sort" class="input" style="max-width:118px;">
+              <option value="ovr">Podľa OVR</option><option value="pot">Podľa POT</option><option value="val_asc">Najlacnejší</option><option value="age_asc">Najmladší</option>
+            </select>
+          </div>
+        </div>
+        <div class="card"><h3>📰 Svetové AI prestupy</h3><div id="ai-transfer-news" class="sub-info" style="line-height:1.5;"></div></div>
+        <div id="transfer-list" class="card"></div>
+      </section>
+
+      <!-- 5. POŠTA -->
+      <section id="tab-inbox" class="tab-content hidden">
+        <div class="card row-between"><h3>📩 Doručená pošta & Ponuky</h3><button id="btn-clear-inbox" class="btn-secondary" style="flex:0;">Vyčistiť</button></div>
+        <div id="inbox-list"></div>
+      </section>
+
+      <!-- 6. KLUB, ŽIADOSTI VEDENIU, FFP, ŠTÁB -->
+      <section id="tab-club" class="tab-content hidden">
+        <div class="card">
+          <h3>🧑‍💼 Profil manažéra & Klubové rekordy</h3>
+          <div id="manager-profile-box" class="sub-info" style="line-height:1.7;margin-bottom:8px;"></div>
+          <div id="ffp-status-box" class="scout-bar" style="margin-bottom:8px;"></div>
+          <div class="filter-row">
+            <select id="theme-select" class="input">
+              <option value="dark">🎨 Tmavá Noc</option><option value="ucl">🎨 Liga Majstrov</option>
+              <option value="gold">🎨 Zlatá Edícia</option><option value="green">🎨 Klasická Zelená</option>
+            </select>
+            <button id="btn-toggle-windows" class="btn-secondary">Okno: ZAP</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>🏛️ Žiadosti vedeniu klubu (Board Requests)</h3>
+          <div class="action-row">
+            <button id="btn-req-budget" class="btn-primary">💰 Extra rozpočet (+3 M €)</button>
+            <button id="btn-req-patience" class="btn-secondary">🙏 Viac trpezlivosti (+15%)</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>🏕️ Sústredenie & Názov štadióna</h3>
+          <div class="action-row" style="margin-bottom:8px;">
+            <button id="btn-training-camp" class="btn-primary">🏕️ Sústredenie (600k €)</button>
+            <button id="btn-stadium-rights" class="btn-secondary">🏟️ Práva štadióna (+3M €)</button>
+          </div>
+          <div id="stadium-name-info" class="sub-info"></div>
+        </div>
+        <div class="card"><h3>👔 Trénerský štáb</h3><div id="staff-box"></div></div>
+        <div class="card"><h3>🎟️ Vstupenky & Predaj dresov</h3><div id="merch-ticket-box"></div></div>
+        <div class="card"><h3>🏦 Banka & Pôžičky</h3><div id="bank-box"></div></div>
+        <div class="card"><h3>🤝 Hlavný sponzor</h3><div id="sponsor-box"></div></div>
+        <div class="card"><h3>🏟️ Infraštruktúra klubu</h3><div id="club-upgrades"></div></div>
+        <div class="card">
+          <div class="row-between" style="margin-bottom:8px;"><h3>🎓 Mládežnícka akadémia</h3><button id="btn-scout-youth" class="btn-buy">🔍 Skautovať (250k)</button></div>
+          <div id="youth-list"></div>
+        </div>
+        <div class="card"><h3>📊 Finančný denník</h3><div id="finance-ledger" class="sub-info" style="line-height:1.6;"></div></div>
+        <div class="card"><h3>🏅 Úspechy</h3><div id="achievements-list"></div></div>
+        <div class="card">
+          <h3>💾 Uloženie & Záloha</h3>
+          <div class="action-row">
+            <button id="btn-save-now" class="btn-primary">💾 Uložiť</button>
+            <button id="btn-export-save" class="btn-secondary">⬇ Export</button>
+            <label class="btn-secondary" style="text-align:center;cursor:pointer;">⬆ Import<input type="file" id="input-import-save" accept=".json" class="hidden"></label>
+            <button id="btn-reset-game" class="btn-danger" style="flex:0.7;">🗑️</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MODÁLY -->
+    <div id="freekick-modal" class="modal hidden">
+      <div class="modal-box" style="text-align:center;">
+        <h3>⚽ PRIAMY KOP (SWIPE MINIHRA)</h3>
+        <p class="sub-info" style="margin-bottom:8px;">Potiahni prstom od lopty smerom k bráne!</p>
+        <canvas id="fk-canvas" width="320" height="240" style="width:100%;border-radius:10px;border:2px solid var(--accent);touch-action:none;"></canvas>
+        <div id="fk-result" style="margin:8px 0;font-weight:800;min-height:22px;"></div>
+        <button onclick="closeModal('freekick-modal')" class="btn-secondary" style="width:100%;">Zavrieť</button>
+      </div>
+    </div>
+
+    <div id="timing-modal" class="modal hidden">
+      <div class="modal-box" style="text-align:center;">
+        <h3 id="tm-title">🎲 DEAL TABLE</h3>
+        <p id="tm-desc" class="sub-info" style="margin:6px 0 12px;"></p>
+        <div class="timing-track"><div class="timing-green"></div><div id="tm-ball" class="timing-ball">⚽</div></div>
+        <div id="tm-result" style="margin:10px 0;font-weight:800;min-height:22px;"></div>
+        <button id="btn-timing-stop" class="btn-primary" style="width:100%;font-size:1.05rem;padding:13px;">🛑 ZASTAVIŤ!</button>
+      </div>
+    </div>
+
+    <div id="penalty-modal" class="modal hidden">
+      <div class="modal-box" style="text-align:center;">
+        <h3>🎯 PENALTOVÝ ROZSTREL</h3>
+        <div id="pen-score-board" style="font-size:1.3rem;font-weight:900;color:var(--accent);margin:6px 0;">0 : 0</div>
+        <div id="pen-status" class="sub-info" style="margin-bottom:10px;"></div>
+        <div class="pen-goal">
+          <button class="pen-btn" onclick="playPenaltyTurn(0)">⬅️ Vľavo</button>
+          <button class="pen-btn" onclick="playPenaltyTurn(1)">⬆️ Stred</button>
+          <button class="pen-btn" onclick="playPenaltyTurn(2)">➡️ Vpravo</button>
+        </div>
+        <div id="pen-log" class="sub-info" style="margin:10px 0;min-height:22px;font-weight:700;"></div>
+        <button id="btn-close-pen" onclick="closeModal('penalty-modal')" class="btn-secondary hidden" style="width:100%;">Dokončiť</button>
+      </div>
+    </div>
+
+    <div id="halftime-modal" class="modal hidden">
+      <div class="modal-box">
+        <h3>⏱️ POLČASOVÁ PRESTÁVKA (45')</h3>
+        <div id="ht-score-info" class="info-banner" style="font-size:0.95rem;margin:8px 0;"></div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn-danger" onclick="applyHalfTimeTalk('aggressive')">🔥 Nakričať na nich! (+5 Útok)</button>
+          <button class="btn-primary" onclick="applyHalfTimeTalk('encourage')">👏 Povzbudiť ich! (+3 Obrana)</button>
+          <button class="btn-secondary" onclick="applyHalfTimeTalk('tactical')">⚡ Taktické pokyny (+10 % Výdrž)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DETAIL HRÁČA + TRAITS + PREŠKOLENIE POZÍCIE + HISTÓRIA KARIÉRY -->
+    <div id="player-modal" class="modal hidden">
+      <div class="modal-box">
+        <div class="row-between"><h3 id="pm-name">Hráč</h3><span id="pm-ovr" class="big-ovr" style="font-size:1.3rem;">80</span></div>
+        <div id="pm-meta" class="sub-info" style="margin:4px 0 6px;"></div>
+        <div id="pm-traits" style="margin-bottom:6px;"></div>
+        <div id="pm-attrs" class="attr-grid"></div>
+        <div id="pm-status" class="sub-info" style="margin:8px 0;line-height:1.55;"></div>
+        <div class="filter-row" style="margin-bottom:6px;">
+          <input type="number" id="pm-number-input" class="input" min="1" max="99" style="max-width:80px;">
+          <button id="btn-save-number" class="btn-secondary">👕 Číslo</button>
+          <select id="pm-retrain-pos" class="input" style="max-width:78px;"><option value="BR">BR</option><option value="OBR">OBR</option><option value="ZÁL">ZÁL</option><option value="ÚTO">ÚTO</option></select>
+          <button id="btn-retrain-pos" class="btn-secondary">🔄 Pozícia (150k)</button>
+        </div>
+        <div class="action-row">
+          <button id="btn-train-player" class="btn-primary">🏋️ Tréning (+1)</button>
+          <button id="btn-heal-player" class="btn-secondary hidden">💉 Liečba</button>
+          <button id="btn-renew-contract" class="btn-secondary">✍️ Zmluva</button>
+          <button id="btn-modal-sell" class="btn-danger">💰 Predať</button>
+        </div>
+        <button onclick="closeModal('player-modal')" class="btn-secondary" style="width:100%;margin-top:8px;">Zavrieť</button>
+      </div>
+    </div>
+
+    <!-- VYJEDNÁVANIE + VÝKUPNÁ KLAUZULA + BOSMAN -->
+    <div id="negotiation-modal" class="modal hidden">
+      <div class="modal-box">
+        <h3 id="neg-title">Vyjednávanie</h3>
+        <div id="neg-info" class="sub-info" style="margin:8px 0;line-height:1.5;"></div>
+        <div class="action-row" style="margin-bottom:8px;">
+          <button id="btn-deal-table" class="btn-secondary" style="border-color:var(--gold);color:var(--gold);">🎲 Deal Table (-20%)</button>
+          <button id="btn-release-clause" class="btn-secondary" style="border-color:var(--blue);color:#93c5fd;">⚡ Výkupná klauzula</button>
+        </div>
+        <button id="btn-bosman-sign" class="btn-primary hidden" style="width:100%;margin-bottom:8px;">🆓 Bosmanovo pravidlo (Podpísať ZADARMO!)</button>
+        <label class="label">Ponuka v peniazoch (€):</label>
+        <input type="number" id="neg-offer-input" class="input" step="100000">
+        <div class="quick-offer-row">
+          <button class="btn-secondary" onclick="adjustOffer(0.85)">-15%</button>
+          <button class="btn-secondary" onclick="adjustOffer(1.0)">Trhová</button>
+          <button class="btn-secondary" onclick="adjustOffer(1.15)">+15%</button>
+          <button class="btn-secondary" onclick="adjustOffer(1.30)">+30%</button>
+        </div>
+        <label class="label" style="margin-top:8px;">🔄 Prihodiť hráča na výmenu:</label>
+        <select id="neg-swap-select" class="input"></select>
+        <div id="neg-feedback" style="margin:10px 0;font-size:0.84rem;font-weight:700;"></div>
+        <div class="action-row">
+          <button id="btn-submit-offer" class="btn-primary">🤝 Kúpiť</button>
+          <button id="btn-loan-player" class="btn-secondary">📋 Hosťovanie</button>
+          <button onclick="closeModal('negotiation-modal')" class="btn-secondary">Zavrieť</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="sub-modal" class="modal hidden">
+      <div class="modal-box">
+        <h3>🔄 Striedanie (Zostáva: <span id="subs-left-span">5</span>)</h3>
+        <div class="sub-grid">
+          <div><strong>Na ihrisku</strong><div id="sub-on-list"></div></div>
+          <div><strong>Lavička</strong><div id="sub-off-list"></div></div>
+        </div>
+        <div class="action-row" style="margin-top:12px;">
+          <button id="btn-confirm-sub" class="btn-primary">Vystriedať</button>
+          <button onclick="closeModal('sub-modal'); matchPaused=false;" class="btn-secondary">Späť</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SPODNÁ NAVIGÁCIA -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="match">⚽<span data-i18n="nav_match">Zápas</span></button>
+      <button class="nav-btn" data-tab="squad">👕<span data-i18n="nav_squad">Zostava</span></button>
+      <button class="nav-btn" data-tab="table">🏆<span data-i18n="nav_comp">Súťaže</span></button>
+      <button class="nav-btn" data-tab="transfers">🤝<span data-i18n="nav_trans">Prestupy</span></button>
+      <button class="nav-btn" data-tab="inbox" style="position:relative;">📩<span data-i18n="nav_inbox">Pošta</span><b id="inbox-badge" class="badge-dot hidden">0</b></button>
+      <button class="nav-btn" data-tab="club">🏟️<span data-i18n="nav_club">Klub</span></button>
+    </nav>
+  </div>
+
+  <script src="database.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
